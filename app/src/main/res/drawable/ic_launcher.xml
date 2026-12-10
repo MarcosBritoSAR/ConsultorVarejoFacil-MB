@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone: círculo azul (#016DD9), lupa branca (#FEFEFE) com cabo amarelo (#FAC207). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#016DD9"
+        android:pathData="M54,4a50,50 0,1 1,0 100a50,50 0,1 1,0 -100z" />
+    <path
+        android:fillColor="#FEFEFE"
+        android:pathData="M48,28a20,20 0,1 1,0 40a20,20 0,1 1,0 -40zM48,35a13,13 0,1 0,0 26a13,13 0,1 0,0 -26z" />
+    <path
+        android:fillColor="#FAC207"
+        android:pathData="M60.5,63.5l5,-5l16,16l-5,5z" />
+</vector>

@@ -1,0 +1,26 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.kotlin/
+
+# Credenciais e saídas do diagnóstico
+ferramentas/.env
+ferramentas/saida/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
