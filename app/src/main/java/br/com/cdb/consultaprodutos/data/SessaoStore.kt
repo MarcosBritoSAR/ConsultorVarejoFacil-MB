@@ -61,6 +61,11 @@ class SessaoStore(context: Context) {
         get() = prefs.getLong(K_TIPO_SAIDA, 2L)
         set(value) { prefs.edit().putLong(K_TIPO_SAIDA, value).apply() }
 
+    /** Alterações de preço feitas por este aparelho (JSON). A API não tem histórico de preço. */
+    var historicoPrecosJson: String?
+        get() = prefs.getString(K_HIST_PRECOS, null)
+        set(value) { prefs.edit().putString(K_HIST_PRECOS, value).apply() }
+
     val temSessao: Boolean
         get() = !accessToken.isNullOrBlank() || !cookie.isNullOrBlank()
 
@@ -88,6 +93,7 @@ class SessaoStore(context: Context) {
         private const val K_LOCAL = "local_estoque_id"
         private const val K_TIPO_ENTRADA = "tipo_ajuste_entrada_id"
         private const val K_TIPO_SAIDA = "tipo_ajuste_saida_id"
+        private const val K_HIST_PRECOS = "historico_precos"
 
         private fun criar(context: Context): SharedPreferences {
             val chave = MasterKey.Builder(context)

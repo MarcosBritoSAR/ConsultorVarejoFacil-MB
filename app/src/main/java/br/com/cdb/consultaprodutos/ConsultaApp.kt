@@ -3,6 +3,7 @@ package br.com.cdb.consultaprodutos
 import android.app.Application
 import br.com.cdb.consultaprodutos.data.EstoqueRepository
 import br.com.cdb.consultaprodutos.data.OfertaRepository
+import br.com.cdb.consultaprodutos.data.PrecoRepository
 import br.com.cdb.consultaprodutos.data.ProdutoRepository
 import br.com.cdb.consultaprodutos.data.SessaoStore
 import br.com.cdb.consultaprodutos.data.VarejoApi
@@ -18,4 +19,5 @@ class Dependencias(app: Application) {
     val produtos = ProdutoRepository(api, sessao)
     val estoque = EstoqueRepository(api, sessao, produtos)
     val ofertas = OfertaRepository(api, sessao, produtos)
+    val precos = PrecoRepository(api, sessao, produtos)
 }

@@ -135,25 +135,30 @@ class VarejoApi(private val sessao: SessaoStore) {
      * lança ApiException com semResposta = true: quem chamou deve conferir se gravou.
      */
     suspend fun post(caminho: String, corpoJson: String, operacao: String): String =
-        requisitar(caminho, emptyMap(), corpoJson, operacao)
+        requisitar(caminho, emptyMap(), corpoJson, operacao, "POST")
+
+    /** PUT autenticado (substitui um registro inteiro). Mesmas regras do POST. */
+    suspend fun put(caminho: String, corpoJson: String, operacao: String): String =
+        requisitar(caminho, emptyMap(), corpoJson, operacao, "PUT")
 
     private suspend fun requisitar(
         caminho: String,
         parametros: Map<String, String>,
         corpoJson: String?,
         operacao: String,
+        metodo: String = "POST",
     ): String = withContext(Dispatchers.IO) {
         if (!sessao.temSessao && !travaRenovacao.withLock { entrarDeNovo() }) {
             throw sessaoExpirada()
         }
-        var resp = tentar(caminho, parametros, corpoJson)
+        var resp = tentar(caminho, parametros, corpoJson, metodo)
         if (resp.codigo == 401) {
             val recuperou = travaRenovacao.withLock { renovar() || entrarDeNovo() }
             if (!recuperou) {
                 sessao.limparTokens()
                 throw sessaoExpirada()
             }
-            resp = tentar(caminho, parametros, corpoJson)
+            resp = tentar(caminho, parametros, corpoJson, metodo)
             if (resp.codigo == 401) {
                 sessao.limparTokens()
                 throw sessaoExpirada()
@@ -167,7 +172,7 @@ class VarejoApi(private val sessao: SessaoStore) {
         resp.corpo
     }
 
-    private fun tentar(caminho: String, parametros: Map<String, String>, corpoJson: String?): Resposta {
+    private fun tentar(caminho: String, parametros: Map<String, String>, corpoJson: String?, metodo: String): Resposta {
         val url = "${sessao.urlApi}$caminho".toHttpUrlOrNull()
             ?: throw ApiException("Endereço da API inválido: ${sessao.urlApi}")
         val completa = url.newBuilder().apply {
@@ -176,7 +181,7 @@ class VarejoApi(private val sessao: SessaoStore) {
         val req = Request.Builder().url(completa).header("accept", "application/json").apply {
             sessao.accessToken?.takeIf { it.isNotBlank() }?.let { header("authorization", it) }
             sessao.cookie?.takeIf { it.isNotBlank() }?.let { header("cookie", it) }
-            if (corpoJson != null) this.post(corpoJson.toRequestBody("application/json".toMediaType()))
+            if (corpoJson != null) this.method(metodo, corpoJson.toRequestBody("application/json".toMediaType()))
         }.build()
         val resposta = if (corpoJson != null) executarEscrita(req) else executar(req)
         resposta.use { resp -> return Resposta(resp.code, resp.body?.string().orEmpty()) }

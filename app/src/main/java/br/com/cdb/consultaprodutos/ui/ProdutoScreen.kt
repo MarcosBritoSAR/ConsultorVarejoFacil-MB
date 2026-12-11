@@ -64,8 +64,18 @@ fun ProdutoScreen(
     onVoltar: () -> Unit,
     onEntrar: () -> Unit,
     onAdicionarOferta: () -> Unit,
+    onAlterarPreco: () -> Unit,
+    /** true quando outra tela (ex.: alteração de preço) pediu para recarregar a ficha. */
+    recarregar: Boolean = false,
+    onRecarregado: () -> Unit = {},
 ) {
     var tentativa by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(recarregar) {
+        if (recarregar) {
+            tentativa++
+            onRecarregado()
+        }
+    }
     val estado by produceState<Carga<FichaProduto>>(Carga.Carregando, produtoId, tentativa) {
         value = Carga.Carregando
         value = carregar { dep.produtos.ficha(produtoId) }
@@ -89,7 +99,7 @@ fun ProdutoScreen(
         when (val atual = estado) {
             Carga.Carregando -> TelaCarregando("Carregando informações do produto…", modificador)
             is Carga.Erro -> TelaErro(atual, onTentarNovamente = { tentativa++ }, onEntrar = onEntrar, modifier = modificador)
-            is Carga.Pronto -> Ficha(dep, atual.dado, onEntrar, onAdicionarOferta, modificador)
+            is Carga.Pronto -> Ficha(dep, atual.dado, onEntrar, onAdicionarOferta, onAlterarPreco, modificador)
         }
     }
 }
@@ -109,6 +119,7 @@ private fun Ficha(
     ficha: FichaProduto,
     onEntrar: () -> Unit,
     onAdicionarOferta: () -> Unit,
+    onAlterarPreco: () -> Unit,
     modifier: Modifier,
 ) {
     val p = ficha.produto
@@ -166,11 +177,21 @@ private fun Ficha(
             CartaoEstoque(ficha.estoque, ficha.estoqueErro, p.unidadeDeVenda, Modifier.weight(1f))
         }
 
-        Button(
-            onClick = onAdicionarOferta,
-            colors = coresBotaoDestaque(),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text("Adicionar oferta", fontWeight = FontWeight.Bold) }
+        // Estoque por local: só aparece quando há saldo fora do Estoque Geral.
+        ficha.estoque?.takeIf { !it.somenteNoGeral }?.let { EstoquePorLocal(it, p.unidadeDeVenda) }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onAlterarPreco,
+                enabled = ficha.preco != null,
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) { Text("Alterar preço", fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = onAdicionarOferta,
+                colors = coresBotaoDestaque(),
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) { Text("Adicionar oferta", fontWeight = FontWeight.Bold) }
+        }
 
         // 4.1 Informações gerais
         Secao("Informações gerais") {
@@ -314,6 +335,33 @@ private fun Variacao(atual: Double?, anterior: Double?) {
 }
 
 private fun Double.arredondar(): Double = Math.round(this * 10) / 10.0
+
+/** Saldo real de cada local de estoque do Varejo Fácil (só os que têm quantidade). */
+@Composable
+private fun EstoquePorLocal(estoque: EstoqueInfo, unidade: String?) {
+    val un = unidade?.let { " $it" } ?: ""
+    Secao("Estoque por local") {
+        estoque.porLocal.forEach { local ->
+            Linha(
+                local.nome + if (local.terceiros) " (terceiros)" else "",
+                Formato.quantidade(local.saldo) + un,
+            )
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text("Total", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(Formato.quantidade(estoque.saldo) + un, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        }
+        val terceiros = estoque.porLocal.filter { it.terceiros }.sumOf { it.saldo }
+        if (terceiros != 0.0) {
+            Text(
+                "O total inclui ${Formato.quantidade(terceiros)}$un em locais de terceiros.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 @Composable
 private fun CartaoEstoque(estoque: EstoqueInfo?, erro: String?, unidade: String?, modifier: Modifier) {

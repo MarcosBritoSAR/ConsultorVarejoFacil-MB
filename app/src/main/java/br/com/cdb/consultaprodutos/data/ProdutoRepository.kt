@@ -33,6 +33,7 @@ class ProdutoRepository(private val api: VarejoApi, private val sessao: SessaoSt
     private val ptBR = Locale.forLanguageTag("pt-BR")
     private val cacheDescricoes = ConcurrentHashMap<String, String>()
     private val cacheFornecedores = ConcurrentHashMap<Long, String>()
+    @Volatile private var cacheLocais: List<LocalEstoque>? = null
 
     // A documentação não diz como a API faz "contém". Testamos as duas formas
     // comuns do FIQL e lembramos a que funcionou.
@@ -177,6 +178,8 @@ class ProdutoRepository(private val api: VarejoApi, private val sessao: SessaoSt
             }
         }
 
+        val locaisD = async { locaisDeEstoque() }
+
         val custoD = async {
             opcional {
                 lista<Custo>("/v1/produto/produtos/$produtoId/custos", operacao = "custos do produto")
@@ -200,6 +203,7 @@ class ProdutoRepository(private val api: VarejoApi, private val sessao: SessaoSt
         val (preco, precoErro) = precoD.await()
         val (saldos, estoqueErro) = saldosD.await()
         val limites = produto.estoqueDoProduto.firstOrNull { it.lojaId == loja }
+        val locais = locaisD.await()
         val estoque = saldos?.let { lista ->
             EstoqueInfo(
                 saldo = lista.sumOf { it.saldo ?: 0.0 },
@@ -207,6 +211,7 @@ class ProdutoRepository(private val api: VarejoApi, private val sessao: SessaoSt
                 minimo = limites?.estoqueMinimo,
                 maximo = limites?.estoqueMaximo,
                 atualizadoEm = lista.mapNotNull { it.atualizadoEm }.maxOrNull(),
+                porLocal = saldoPorLocal(lista, locais),
             )
         }
 
@@ -224,7 +229,48 @@ class ProdutoRepository(private val api: VarejoApi, private val sessao: SessaoSt
         )
     }
 
+    // ------------------------------------------------- estoque por local
+
+    /** Locais de estoque cadastrados no Varejo Fácil (mudam pouco: consulta uma vez). */
+    private suspend fun locaisDeEstoque(): List<LocalEstoque> {
+        cacheLocais?.let { return it }
+        val locais = opcional {
+            lista<LocalEstoque>("/v1/estoque/locais", mapOf("start" to "0", "count" to "200"), "locais de estoque")
+        } ?: return emptyList()
+        cacheLocais = locais
+        return locais
+    }
+
+    /**
+     * Agrupa os saldos reais por local, só os diferentes de zero (inclusive negativos,
+     * que também precisam aparecer). A soma bate com o saldo total da ficha.
+     */
+    private fun saldoPorLocal(saldos: List<SaldoEstoque>, locais: List<LocalEstoque>): List<SaldoPorLocal> {
+        val porId = locais.associateBy { it.id }
+        return saldos
+            .groupBy { it.localId }
+            .map { (localId, registros) ->
+                val local = localId?.let { porId[it] }
+                val nome = local?.descricao?.trim()?.takeIf { it.isNotEmpty() } ?: "Local ${localId ?: "?"}"
+                SaldoPorLocal(
+                    localId = localId,
+                    nome = nome,
+                    saldo = registros.sumOf { it.saldo ?: 0.0 },
+                    geral = nome.uppercase(ptBR).contains("GERAL"),
+                    terceiros = local?.tipoDeEstoque == "TERCEIROS",
+                )
+            }
+            .filter { kotlin.math.abs(it.saldo) > 0.0005 }
+            .sortedWith(compareByDescending<SaldoPorLocal> { it.geral }.thenByDescending { it.saldo })
+    }
+
     // ------------------------------------------- apoio para outros módulos
+
+    /** Custo de reposição na loja atual (ou null se não der para consultar). */
+    suspend fun custoReposicao(produtoId: Long): Double? = opcional {
+        lista<Custo>("/v1/produto/produtos/$produtoId/custos", operacao = "custos do produto")
+            .firstOrNull { it.lojaId == sessao.lojaId }?.custoReposicao
+    }
 
     /** Cadastro básico do produto (lança ApiException 404 se não existir). */
     suspend fun produtoBasico(produtoId: Long): Produto =

@@ -111,6 +111,20 @@ data class EstoqueInfo(
     val minimo: Double?,
     val maximo: Double?,
     val atualizadoEm: String?,
+    /** Saldo de cada local de estoque com quantidade diferente de zero (dados reais da API). */
+    val porLocal: List<SaldoPorLocal> = emptyList(),
+) {
+    /** Só há estoque no local geral: a tela mantém a exibição simples de antes. */
+    val somenteNoGeral: Boolean
+        get() = porLocal.isEmpty() || (porLocal.size == 1 && porLocal[0].geral)
+}
+
+data class SaldoPorLocal(
+    val localId: Long?,
+    val nome: String,
+    val saldo: Double,
+    val geral: Boolean,
+    val terceiros: Boolean,
 )
 
 data class FichaProduto(
@@ -151,6 +165,7 @@ data class ItemAjusteEstoque(
 data class LocalEstoque(
     val id: Long,
     val descricao: String? = null,
+    val tipoDeEstoque: String? = null,
 )
 
 @Serializable

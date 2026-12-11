@@ -66,3 +66,19 @@ Fonte: `docs/varejofacil-swagger.yaml`. Itens marcados ⚠️ dependem do teste 
 - Encarte criado já com status **ATIVO**.
 - Envio de cargas: **fora do app** (feito manualmente por outra via).
 - Produtos pendentes de cadastro: **fora do app por enquanto** (a API não informa EAN/descrição do item sem cadastro). Reavaliar se a Varejo Fácil expuser esses dados.
+
+## Estoque por local e alteração de preço (10/12/2026)
+
+### Estoque por local — viável
+- `GET /v1/estoque/saldos?q=produtoId==X;lojaId==L` já devolve **um registro por local** (`localId`, `saldo`). É a mesma consulta que dá o total da ficha (nenhuma chamada a mais por produto).
+- Nomes: `GET /v1/estoque/locais` (consultado uma vez e guardado em memória). Na loja: 1 GERAL, 2 ALMOXARIFADO, 3 AVARIAS, 4 ITENS VENCIDOS PARA TROCA, 5 ORIGEM – TERCEIROS, 6 DESTINOS – TERCEIROS, 7 DOAÇÕES.
+- O total da ficha continua sendo a soma de todos os locais (comportamento de antes). A lista por local mostra só locais com saldo diferente de zero (negativos também) e aparece apenas quando há saldo fora do GERAL. Locais do tipo TERCEIROS são marcados e o app informa quanto do total está neles.
+- A API não informa "disponível" × "reservado": só `saldo`.
+
+### Alteração de preço — viável
+- `PUT /v1/produto/precos/{id}`: o preço é um registro por produto e loja; o `id` vem de `GET /v1/produto/produtos/{produto}/precos`.
+- O PUT **substitui o registro inteiro** (preços 1/2/3, ofertas, margens, custos). O app lê o registro completo (`GET /v1/produto/precos/{id}`), devolve todos os campos como vieram e troca só `precoVenda1`, `dataUltimoReajustePreco1` (hoje) e `margemPreco1` quando identifica a fórmula da margem atual (markup ou margem sobre a venda, com o custo do próprio registro). Se nenhuma fórmula bater, a margem não é mexida.
+- Proteções: confere antes se o preço no sistema ainda é o que o usuário viu (se mudou, cancela sem alterar); um envio por vez; depois do PUT lê de novo e só mostra "alterado" se o Varejo Fácil devolver o preço novo.
+- **Histórico:** a API não tem histórico de preços (só a data do último reajuste). O app guarda no aparelho as alterações feitas por ele (preço anterior, novo, data/hora, usuário).
+- Não envia carga para caixas e balanças.
+- ⚠️ Ainda não testado contra a API real: confirmar no primeiro uso se o PUT aceita o registro completo.

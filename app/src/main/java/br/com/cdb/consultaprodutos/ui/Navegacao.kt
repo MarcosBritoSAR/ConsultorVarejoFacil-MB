@@ -22,6 +22,8 @@ private object Rotas {
     const val PRODUTO = "produto/{id}"
     const val CORRECAO = "correcao"
     const val OFERTA = "oferta/{id}"
+    const val PRECO = "preco/{id}"
+    const val RECARREGAR_FICHA = "recarregar_ficha"
     const val HISTORICO_CORRECOES = "correcao/historico"
     const val LEITOR_RETORNO = "leitor-retorno/{campo}"
 
@@ -29,6 +31,7 @@ private object Rotas {
     fun resolver(tipo: String, valor: String) = "resolver/$tipo/${Uri.encode(valor)}"
     fun produto(id: Long) = "produto/$id"
     fun oferta(id: Long) = "oferta/$id"
+    fun preco(id: Long) = "preco/$id"
     fun leitorRetorno(campo: CampoProduto) = "leitor-retorno/${campo.name}"
     fun chaveLido(campo: String) = "lido_$campo"
 }
@@ -157,12 +160,34 @@ fun Navegacao(dep: Dependencias) {
             arguments = listOf(navArgument("id") { type = NavType.LongType }),
         ) { entrada ->
             val id = entrada.arguments?.getLong("id") ?: 0L
+            val handle = entrada.savedStateHandle
+            val recarregar by handle.getStateFlow(Rotas.RECARREGAR_FICHA, false).collectAsState()
             ProdutoScreen(
                 dep = dep,
                 produtoId = id,
                 onVoltar = voltar,
                 onEntrar = entrarNovamente,
                 onAdicionarOferta = { nav.navigate(Rotas.oferta(id)) },
+                onAlterarPreco = { nav.navigate(Rotas.preco(id)) },
+                recarregar = recarregar,
+                onRecarregado = { handle[Rotas.RECARREGAR_FICHA] = false },
+            )
+        }
+
+        composable(
+            Rotas.PRECO,
+            arguments = listOf(navArgument("id") { type = NavType.LongType }),
+        ) { entrada ->
+            AlterarPrecoScreen(
+                dep = dep,
+                produtoId = entrada.arguments?.getLong("id") ?: 0L,
+                onVoltar = voltar,
+                onConcluido = {
+                    // Preço mudou: a ficha recarrega ao voltar.
+                    nav.previousBackStackEntry?.savedStateHandle?.set(Rotas.RECARREGAR_FICHA, true)
+                    nav.popBackStack()
+                },
+                onEntrar = entrarNovamente,
             )
         }
 
